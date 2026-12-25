@@ -12,53 +12,96 @@
       font-family: system-ui, sans-serif;
       background: #0f172a;
       color: #f8fafc;
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      text-align: center;
-      padding: 24px;
+      padding: 20px;
     }
-    .card {
-      max-width: 420px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 20px;
-      padding: 28px;
-    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .badge { background: #1e293b; border: 1px solid #334155; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
     .tile {
-      width: 96px;
-      height: 96px;
-      margin: 0 auto 16px;
-      border-radius: 16px;
-      background: #10b981;
-      color: #052e16;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 10px;
-      box-sizing: border-box;
-      font-weight: 700;
+      background: #1e293b; border: 2px solid #334155; border-radius: 16px;
+      padding: 12px; text-align: left; color: #f8fafc; cursor: pointer;
     }
-    .symbol { font-size: 30px; line-height: 1; }
-    .small { font-size: 11px; }
+    .tile.done { border-color: #10b981; background: #064e3b; }
+    .num { font-size: 11px; color: #94a3b8; }
+    .sym { font-size: 26px; font-weight: 700; color: #34d399; margin: 4px 0; }
+    .name { font-size: 13px; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 18px; padding: 18px; }
+    .opts { display: grid; gap: 10px; margin-top: 12px; }
+    button.opt {
+      background: #0f172a; border: 1px solid #475569; color: #f8fafc;
+      padding: 12px; border-radius: 12px; text-align: left; font-size: 14px; cursor: pointer;
+    }
+    .msg { margin-top: 12px; font-size: 14px; min-height: 20px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="tile">
-      <span class="small" style="text-align:left;">1</span>
-      <span class="symbol">H</span>
-      <span class="small" style="text-align:right;">1.008</span>
+  <div class="wrap">
+    <div class="top">
+      <h1 style="margin:0;font-size:22px;">AtomPath</h1>
+      <div class="badge" id="score">Progression : 0 / 3</div>
     </div>
-    <h1>AtomPath</h1>
-    <p>Base PWA prête. On va maintenant brancher le parcours complet de chimie.</p>
+    <div class="grid" id="tiles"></div>
+    <div class="panel" id="quiz">
+      <div style="color:#94a3b8;font-size:13px;">Choisis une tuile pour lancer le défi.</div>
+    </div>
   </div>
-
   <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+    const lessons = [
+      { id: "H", num: 1, name: "Hydrogène", q: "Combien de protons a un atome d'hydrogène neutre ?", opts: ["1", "2", "4"], ans: 0 },
+      { id: "He", num: 2, name: "Hélium", q: "Quel est le symbole chimique de l'hélium ?", opts: ["H", "He", "El"], ans: 1 },
+      { id: "C", num: 6, name: "Carbone", q: "Quel élément forme la base de la chimie organique ?", opts: ["Oxygène", "Carbone", "Azote"], ans: 1 }
+    ];
+    const done = new Set(JSON.parse(localStorage.getItem("atompath_done") || "[]"));
+    const tilesEl = document.getElementById("tiles");
+    const quizEl = document.getElementById("quiz");
+    const scoreEl = document.getElementById("score");
+
+    function renderTiles() {
+      scoreEl.textContent = `Progression : ${done.size} / ${lessons.length}`;
+      tilesEl.innerHTML = "";
+      lessons.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "tile" + (done.has(item.id) ? " done" : "");
+        btn.innerHTML = `<div class="num">${item.num}</div><div class="sym">${item.id}</div><div class="name">${item.name}</div>`;
+        btn.onclick = () => openLesson(idx);
+        tilesEl.appendChild(btn);
       });
+    }
+
+    function openLesson(idx) {
+      const item = lessons[idx];
+      quizEl.innerHTML = `
+        <div style="font-weight:700;margin-bottom:6px;">${item.name} (${item.id})</div>
+        <div>${item.q}</div>
+        <div class="opts" id="opts"></div>
+        <div class="msg" id="msg"></div>
+      `;
+      const optsEl = document.getElementById("opts");
+      item.opts.forEach((opt, i) => {
+        const b = document.createElement("button");
+        b.className = "opt";
+        b.textContent = opt;
+        b.onclick = () => {
+          const msg = document.getElementById("msg");
+          if (i === item.ans) {
+            done.add(item.id);
+            localStorage.setItem("atompath_done", JSON.stringify([...done]));
+            msg.textContent = "Validé ! Tuile débloquée.";
+            msg.style.color = "#34d399";
+            renderTiles();
+          } else {
+            msg.textContent = "Pas tout à fait, essaie encore.";
+            msg.style.color = "#fbbf24";
+          }
+        };
+        optsEl.appendChild(b);
+      });
+    }
+
+    renderTiles();
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
     }
   </script>
 </body>
